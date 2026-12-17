@@ -328,7 +328,7 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Futuristic SVG Knowledge Graph */}
-        <HudReveal direction="left" delayMs={80} className="lg:col-span-7">
+        <HudReveal direction="left" delayMs={80} className="lg:col-span-7 min-w-0">
           <div className="glass-panel hud-corners h-full rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-slate-400">
@@ -536,7 +536,7 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
         </HudReveal>
 
         {/* Right Panel: Node Dossier + Clickable Crawler Workers + Live Function Output */}
-        <div className="lg:col-span-5 flex flex-col gap-3">
+        <div className="lg:col-span-5 min-w-0 flex flex-col gap-3">
           {/* Selected Node Dossier */}
           <HudReveal direction="right" delayMs={150}>
             <div className="glass-panel hud-corners rounded-2xl p-4">

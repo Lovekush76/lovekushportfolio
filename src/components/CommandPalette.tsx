@@ -202,7 +202,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-20 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-3 pt-6 backdrop-blur-md sm:px-4 sm:pt-20"
       onClick={onClose}
     >
       <div
@@ -228,7 +228,7 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-2">
+        <div className="max-h-[65vh] overflow-y-auto p-2 sm:max-h-96">
           {filtered.length === 0 ? (
             <div className="px-4 py-8 text-center font-mono text-xs text-slate-500">
               No matching command. Try pressing Enter in the Agent Console.

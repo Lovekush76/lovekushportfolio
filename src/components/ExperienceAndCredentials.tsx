@@ -32,7 +32,7 @@ export function ExperienceAndCredentials({
     <div className="mx-auto max-w-7xl px-4 pt-7 pb-4 sm:px-6 lg:px-8 space-y-7">
       {/* Experience + Coding Platforms */}
       <section id="experience" className="grid gap-6 lg:grid-cols-12">
-        <HudReveal direction="left" delayMs={0} className="lg:col-span-7">
+        <HudReveal direction="left" delayMs={0} className="lg:col-span-7 min-w-0">
           <div className="glass-panel hud-corners h-full rounded-2xl p-6 sm:p-7">
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-emerald-400">
             <Briefcase className="h-4 w-4" />
@@ -89,7 +89,7 @@ export function ExperienceAndCredentials({
           </div>
         </HudReveal>
 
-        <HudReveal direction="right" delayMs={120} className="lg:col-span-5">
+        <HudReveal direction="right" delayMs={120} className="lg:col-span-5 min-w-0">
           <div className="glass-panel hud-corners h-full rounded-2xl p-6 sm:p-7 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -184,13 +184,13 @@ export function ExperienceAndCredentials({
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 lg:grid-cols-4">
           {SKILL_GROUPS.map((group, idx) => (
             <HudReveal
               key={group.id}
               direction="up"
               delayMs={idx * 90}
-              className="h-full"
+              className="h-full min-w-0"
             >
               <div className="h-full rounded-xl border border-slate-800/90 bg-slate-950/60 p-4">
               <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -229,7 +229,7 @@ export function ExperienceAndCredentials({
 
       {/* Education & Certifications */}
       <section id="education" className="grid gap-6 lg:grid-cols-12">
-        <HudReveal direction="left" delayMs={0} className="lg:col-span-7">
+        <HudReveal direction="left" delayMs={0} className="lg:col-span-7 min-w-0">
           <div className="glass-panel hud-corners h-full rounded-2xl p-6 sm:p-7">
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-emerald-400">
             <GraduationCap className="h-4 w-4" />
@@ -265,7 +265,7 @@ export function ExperienceAndCredentials({
           </div>
         </HudReveal>
 
-        <HudReveal direction="right" delayMs={120} className="lg:col-span-5">
+        <HudReveal direction="right" delayMs={120} className="lg:col-span-5 min-w-0">
           <div className="glass-panel hud-corners h-full rounded-2xl p-6 sm:p-7">
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-sky-400">
             <Award className="h-4 w-4" />

@@ -153,11 +153,11 @@ export function AgentConsole({
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900/90 p-1 text-xs font-medium">
+        <div className="flex w-full flex-wrap rounded-lg border border-slate-800 bg-slate-900/90 p-1 text-xs font-medium sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setTab('console')}
-            className={`rounded-md px-3 py-1.5 transition cursor-pointer ${
+            className={`flex-1 rounded-md px-3 py-1.5 text-center transition sm:flex-initial cursor-pointer ${
               tab === 'console'
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -168,7 +168,7 @@ export function AgentConsole({
           <button
             type="button"
             onClick={() => setTab('fit')}
-            className={`rounded-md px-3 py-1.5 transition cursor-pointer ${
+            className={`flex-1 rounded-md px-3 py-1.5 text-center transition sm:flex-initial cursor-pointer ${
               tab === 'fit'
                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -179,7 +179,7 @@ export function AgentConsole({
           <button
             type="button"
             onClick={() => setTab('ledger')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 transition cursor-pointer ${
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 transition sm:flex-initial cursor-pointer ${
               tab === 'ledger'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -256,7 +256,7 @@ export function AgentConsole({
             {/* Result + Trace Split */}
             <div className="mt-6 grid gap-5 lg:grid-cols-12">
               {/* Grounded Answer */}
-              <div className="lg:col-span-7 rounded-xl border border-slate-800/90 bg-slate-950/60 p-5">
+              <div className="lg:col-span-7 min-w-0 rounded-xl border border-slate-800/90 bg-slate-950/60 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {activeResponse.intent === 'safety_blocked' ? (
@@ -352,7 +352,7 @@ export function AgentConsole({
               </div>
 
               {/* Execution Trace */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-800/90 bg-slate-950/60 p-5">
+              <div className="lg:col-span-5 min-w-0 rounded-xl border border-slate-800/90 bg-slate-950/60 p-4 sm:p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-slate-300">
                     <Activity className="h-4 w-4 text-sky-400" />

@@ -207,14 +207,14 @@ export function ProjectsSection({ onAskPrompt }: ProjectsSectionProps) {
           </HudReveal>
         )}
 
-        {/* Secondary Enterprise / Web Projects Grid (4-up single row on desktop) */}
-        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Secondary Enterprise / Web Projects Grid (2x2 tablet, 4-up desktop) */}
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {secondary.map((project, idx) => (
             <HudReveal
               key={project.id}
               direction="up"
               delayMs={idx * 100}
-              className="h-full"
+              className="h-full min-w-0"
             >
               <article className="glass-panel hud-corners flex h-full flex-col justify-between rounded-2xl p-4 sm:p-5 transition hover:border-cyan-400/50">
               <div>
