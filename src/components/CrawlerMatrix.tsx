@@ -155,9 +155,12 @@ const GRAPH_EDGES: Array<[string, string]> = [
   ['core', 'sqlite-fts5'],
   ['core', 'tcs-java'],
   ['core', 'algo-core'],
+  ['hero-parts', 'ai-assistant'],
+  ['hero-parts', 'gate-router'],
   ['ai-assistant', 'sqlite-fts5'],
-  ['ai-assistant', 'gate-router'],
-  ['hero-parts', 'tcs-java'],
+  ['gate-router', 'tcs-java'],
+  ['sqlite-fts5', 'algo-core'],
+  ['algo-core', 'tcs-java'],
 ];
 
 export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) {
@@ -386,42 +389,41 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
                   strokeDasharray="4 6"
                 />
 
-                {/* Circuit Edges + Dual Animated Crawler Pulses */}
+                {/* Planar Circuit Edges + Single-Direction Non-Crossing Crawler Pulses */}
                 {GRAPH_EDGES.map(([fromId, toId], idx) => {
                   const from = GRAPH_NODES.find((n) => n.id === fromId)!;
                   const to = GRAPH_NODES.find((n) => n.id === toId)!;
+                  const dx = to.x - from.x;
+                  const dy = to.y - from.y;
+                  const len = Math.hypot(dx, dy) || 1;
+                  const pad = 22;
+                  const sx = from.x + (dx / len) * pad;
+                  const sy = from.y + (dy / len) * pad;
+                  const ex = to.x - (dx / len) * pad;
+                  const ey = to.y - (dy / len) * pad;
                   const pathId = `edge-${fromId}-${toId}`;
-                  const pathD = `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
-                  const reverseD = `M ${to.x} ${to.y} L ${from.x} ${from.y}`;
+                  const lineD = `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
+                  const pulseD = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
                   const pulseColor = idx % 2 === 0 ? '#22d3ee' : '#10b981';
 
                   return (
                     <g key={pathId}>
                       <path
                         id={pathId}
-                        d={pathD}
+                        d={lineD}
                         stroke="rgba(56, 189, 248, 0.25)"
                         strokeWidth="1.5"
                         strokeDasharray="4 4"
                         fill="none"
                       />
                       {isCrawling && (
-                        <>
-                          <circle r="3.4" fill={pulseColor} filter="url(#glow-node)">
-                            <animateMotion
-                              dur={`${2.0 + (idx % 4) * 0.5}s`}
-                              repeatCount="indefinite"
-                              path={pathD}
-                            />
-                          </circle>
-                          <circle r="2.2" fill="#a855f7" opacity="0.85">
-                            <animateMotion
-                              dur={`${2.7 + (idx % 3) * 0.6}s`}
-                              repeatCount="indefinite"
-                              path={reverseD}
-                            />
-                          </circle>
-                        </>
+                        <circle r="3.2" fill={pulseColor} filter="url(#glow-node)">
+                          <animateMotion
+                            dur={`${2.3 + (idx % 4) * 0.45}s`}
+                            repeatCount="indefinite"
+                            path={pulseD}
+                          />
+                        </circle>
                       )}
                     </g>
                   );

@@ -3,14 +3,17 @@ import { useEffect, useRef } from 'react';
 export type CrawlerMode = 'cruise' | 'overdrive' | 'stealth';
 export type HudTheme = 'cyber' | 'matrix' | 'quantum';
 
-interface CrawlerDot {
+interface ZoneCrawler {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  dir: 0 | 1 | 2 | 3; // 0: right, 1: down, 2: left, 3: up (clockwise around private corridor)
+  speed: number;
   color: string;
   trail: Array<{ x: number; y: number }>;
-  stepsLeft: number;
   turns: Array<{ x: number; y: number; life: number }>;
 }
 
@@ -59,6 +62,57 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
     let width = window.innerWidth;
     let height = window.innerHeight;
     const ripples: Ripple[] = [];
+    let crawlers: ZoneCrawler[] = [];
+    const palette = THEME_COLORS[theme];
+
+    const buildDisjointZoneCrawlers = () => {
+      const cols = Math.max(2, Math.floor(width / (GRID_STEP * 6)));
+      const rows = Math.max(2, Math.floor(height / (GRID_STEP * 5)));
+      const cellW = Math.floor(width / cols);
+      const cellH = Math.floor(height / rows);
+      const margin = GRID_STEP; // Guaranteed buffer so neighboring tracks never touch or cross
+      const speedFactor = mode === 'overdrive' ? 2.0 : mode === 'stealth' ? 0.65 : 1.15;
+
+      const list: ZoneCrawler[] = [];
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (mode === 'stealth' && (r + c) % 2 === 1) {
+            idx += 1;
+            continue;
+          }
+          const xMin = Math.round((c * cellW + margin * 0.5) / GRID_STEP) * GRID_STEP;
+          const xMax = Math.round(((c + 1) * cellW - margin * 0.5) / GRID_STEP) * GRID_STEP;
+          const yMin = Math.round((r * cellH + margin * 0.5) / GRID_STEP) * GRID_STEP;
+          const yMax = Math.round(((r + 1) * cellH - margin * 0.5) / GRID_STEP) * GRID_STEP;
+
+          if (xMax - xMin < GRID_STEP || yMax - yMin < GRID_STEP) {
+            idx += 1;
+            continue;
+          }
+
+          const startDir = (idx % 4) as 0 | 1 | 2 | 3;
+          const startX = startDir === 0 || startDir === 1 ? xMin : xMax;
+          const startY = startDir === 0 || startDir === 3 ? yMin : yMax;
+
+          list.push({
+            xMin,
+            xMax,
+            yMin,
+            yMax,
+            x: startX,
+            y: startY,
+            dir: startDir,
+            speed: (1.4 + (idx % 3) * 0.35) * speedFactor,
+            color: palette[idx % palette.length],
+            trail: [],
+            turns: [],
+          });
+          idx += 1;
+        }
+      }
+      crawlers = list;
+    };
 
     const resize = () => {
       width = window.innerWidth;
@@ -69,9 +123,8 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildDisjointZoneCrawlers();
     };
-
-    const palette = THEME_COLORS[theme];
 
     const onPointerMove = (e: PointerEvent) => {
       pointerRef.current = { x: e.clientX, y: e.clientY, active: true };
@@ -82,7 +135,7 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
         x: e.clientX,
         y: e.clientY,
         radius: 6,
-        alpha: 0.55,
+        alpha: 0.45,
         color: palette[Math.floor(Math.random() * palette.length)],
       });
     };
@@ -92,46 +145,37 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
 
-    const snap = (val: number) => Math.round(val / GRID_STEP) * GRID_STEP;
-    const speedFactor = mode === 'overdrive' ? 2.15 : mode === 'stealth' ? 0.65 : 1.2;
-    const baseCount = width < 768 ? 14 : 26;
-    const crawlerCount =
-      mode === 'overdrive' ? baseCount + 12 : mode === 'stealth' ? 8 : baseCount;
-
-    const createCrawler = (idx: number): CrawlerDot => {
-      const horizontal = idx % 2 === 0;
-      const speed = (1.5 + (idx % 3) * 0.5) * speedFactor;
-      return {
-        x: snap(Math.random() * width),
-        y: snap(Math.random() * height),
-        vx: horizontal ? (Math.random() > 0.5 ? speed : -speed) : 0,
-        vy: horizontal ? 0 : Math.random() > 0.5 ? speed : -speed,
-        color: palette[idx % palette.length],
-        trail: [],
-        stepsLeft: 40 + Math.floor(Math.random() * 80),
-        turns: [],
-      };
-    };
-
-    const crawlers: CrawlerDot[] = Array.from({ length: crawlerCount }, (_, i) =>
-      createCrawler(i)
-    );
-
-    const turnCrawler = (c: CrawlerDot) => {
-      c.x = snap(c.x);
-      c.y = snap(c.y);
-      c.turns.push({ x: c.x, y: c.y, life: 1 });
-      if (c.turns.length > 4) c.turns.shift();
-
-      const speed = Math.hypot(c.vx, c.vy) || 2;
-      if (c.vx !== 0) {
-        c.vx = 0;
-        c.vy = Math.random() > 0.5 ? speed : -speed;
+    const advanceInPrivateZone = (c: ZoneCrawler) => {
+      if (c.dir === 0) {
+        c.x += c.speed;
+        if (c.x >= c.xMax) {
+          c.x = c.xMax;
+          c.dir = 1;
+          c.turns.push({ x: c.x, y: c.y, life: 1 });
+        }
+      } else if (c.dir === 1) {
+        c.y += c.speed;
+        if (c.y >= c.yMax) {
+          c.y = c.yMax;
+          c.dir = 2;
+          c.turns.push({ x: c.x, y: c.y, life: 1 });
+        }
+      } else if (c.dir === 2) {
+        c.x -= c.speed;
+        if (c.x <= c.xMin) {
+          c.x = c.xMin;
+          c.dir = 3;
+          c.turns.push({ x: c.x, y: c.y, life: 1 });
+        }
       } else {
-        c.vy = 0;
-        c.vx = Math.random() > 0.5 ? speed : -speed;
+        c.y -= c.speed;
+        if (c.y <= c.yMin) {
+          c.y = c.yMin;
+          c.dir = 0;
+          c.turns.push({ x: c.x, y: c.y, life: 1 });
+        }
       }
-      c.stepsLeft = 35 + Math.floor(Math.random() * 85);
+      if (c.turns.length > 4) c.turns.shift();
     };
 
     const tick = () => {
@@ -157,7 +201,6 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
         );
       }
 
-      // Click radar ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i];
         r.radius += 3.2;
@@ -174,27 +217,16 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
         ctx.stroke();
       }
 
+      const maxTrail = mode === 'overdrive' ? 32 : 24;
+
       for (const c of crawlers) {
         c.trail.push({ x: c.x, y: c.y });
-        const maxTrail = mode === 'overdrive' ? 36 : 26;
         if (c.trail.length > maxTrail) {
           c.trail.shift();
         }
 
-        c.x += c.vx;
-        c.y += c.vy;
-        c.stepsLeft -= 1;
+        advanceInPrivateZone(c);
 
-        if (c.stepsLeft <= 0) {
-          turnCrawler(c);
-        }
-
-        if (c.x < -GRID_STEP) c.x = snap(width);
-        if (c.x > width + GRID_STEP) c.x = 0;
-        if (c.y < -GRID_STEP) c.y = snap(height);
-        if (c.y > height + GRID_STEP) c.y = 0;
-
-        // Junction turn diamonds
         for (let t = c.turns.length - 1; t >= 0; t--) {
           const turn = c.turns[t];
           turn.life -= 0.025;
@@ -212,12 +244,11 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
           for (let i = 1; i < c.trail.length; i++) {
             const p0 = c.trail[i - 1];
             const p1 = c.trail[i];
-            if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > GRID_STEP * 2) continue;
             const alpha =
-              (i / c.trail.length) * (mode === 'stealth' ? 0.24 : 0.55);
+              (i / c.trail.length) * (mode === 'stealth' ? 0.24 : 0.52);
             ctx.strokeStyle = c.color;
             ctx.globalAlpha = alpha;
-            ctx.lineWidth = mode === 'overdrive' ? 2.1 : 1.6;
+            ctx.lineWidth = mode === 'overdrive' ? 2.0 : 1.6;
             ctx.beginPath();
             ctx.moveTo(p0.x, p0.y);
             ctx.lineTo(p1.x, p1.y);
@@ -225,7 +256,7 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
           }
         }
 
-        ctx.globalAlpha = mode === 'stealth' ? 0.5 : 0.95;
+        ctx.globalAlpha = mode === 'stealth' ? 0.55 : 0.95;
         ctx.fillStyle = c.color;
         ctx.shadowColor = c.color;
         ctx.shadowBlur = mode === 'overdrive' ? 14 : 10;

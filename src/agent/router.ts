@@ -36,6 +36,11 @@ export interface PendingApproval {
   description: string;
   payload: string;
   status: 'pending' | 'approved' | 'denied';
+  draftEmail?: {
+    to: string;
+    subject: string;
+    body: string;
+  };
 }
 
 export interface AuditLedgerEntry {
@@ -273,6 +278,9 @@ export function classifyIntent(query: string): {
   confidence: number;
 } {
   const lower = query.toLowerCase();
+  if (/^evaluate fit\b/i.test(lower)) {
+    return { intent: 'role_fit', confidence: 0.94 };
+  }
   let bestIntent: Exclude<AgentIntent, 'safety_blocked'> = 'summary';
   let bestScore = 0;
 
@@ -328,36 +336,58 @@ export function evaluateRoleFit(inputText: string): RoleFitResult {
   }
 
   const matchedProjects = PROJECTS.filter((project) => {
-    const projectTokens = [
+    const projectCorpus = [
       project.title.toLowerCase(),
+      project.tagline.toLowerCase(),
       ...project.stack.map((s) => s.toLowerCase()),
+      ...project.bullets.map((b) => b.toLowerCase()),
       ...project.roleLenses,
-    ];
+    ].join(' ');
     return (
-      matchedSkills.some((ms) => project.stack.includes(ms)) ||
-      projectTokens.some((tok) => lower.includes(tok))
+      matchedSkills.some((ms) => projectCorpus.includes(ms.toLowerCase())) ||
+      project.stack.some((s) => lower.includes(s.toLowerCase()))
     );
   });
 
   const experienceMatch =
-    matchedSkills.some((s) => ['Java', 'Spring Boot', 'SQL'].includes(s)) ||
-    /\b(backend|java|spring|engineer|tcs|api)\b/i.test(lower);
+    matchedSkills.some((s) =>
+      [
+        'Java',
+        'Spring Boot',
+        'SQL',
+        'Postman',
+        'JMeter',
+        'HP LoadRunner',
+        'Splunk',
+        'Grafana',
+        'Eclipse',
+        'IntelliJ',
+      ].includes(s)
+    ) ||
+    /\b(backend|java|spring|engineer|tcs|api|test|testing|debug|qa|observability|monitoring|load)\b/i.test(
+      lower
+    );
 
   const rawScore =
-    35 +
-    Math.min(40, matchedSkills.length * 8) +
-    Math.min(15, matchedProjects.length * 5) +
+    42 +
+    Math.min(36, matchedSkills.length * 8) +
+    Math.min(12, matchedProjects.length * 4) +
     (experienceMatch ? 10 : 0);
   const scorePercent = Math.min(98, rawScore);
 
   const evidence: string[] = [];
   if (experienceMatch) {
     evidence.push(
-      `TCS System Engineer (May 2025 – Present): Java, Spring Boot, SQL backend development, debugging, and testing.`
+      `TCS System Engineer (May 2025 – Present): Java, Spring Boot, SQL backend development, debugging, issue analysis, and application testing.`
     );
   }
   for (const proj of matchedProjects.slice(0, 3)) {
     evidence.push(`${proj.title} (${proj.year}): ${proj.tagline}`);
+  }
+  if (matchedSkills.some((s) => ['Postman', 'JMeter', 'HP LoadRunner', 'Splunk', 'Grafana'].includes(s))) {
+    evidence.push(
+      `QA, Load & Observability Tooling: Postman, JMeter, HP LoadRunner, Splunk, Grafana, plus Pytest & 493 automated tests in Aura.`
+    );
   }
   evidence.push(`DSA & CS Fundamentals: 300+ LeetCode, 800+ CodeChef, 9.16 B.Tech CSE CGPA.`);
 
@@ -396,15 +426,16 @@ export function routeQuery(query: string): AgentResponse {
       query,
       intent: 'safety_blocked',
       confidence: 1,
-      answerTitle: 'Gate-First Security Block',
+      answerTitle: 'Gate-First Security Block — Request Intercepted',
       answerBody:
         safety.reason ??
         'This request did not pass the portfolio Gate-First safety check.',
       bulletHighlights: [
-        'No read-only connectors were executed.',
-        'Incident logged to the local Audit Ledger.',
+        'Why blocked: Link-local cloud metadata IPs (169.254.*), local socket probes, and prompt-override patterns are denied before reaching any connector.',
+        'Architecture tie-in: Mirrors Aura’s SSRF protection & adversarial safety test suite across 24 modules.',
+        'Incident recorded in the immutable session Audit Ledger with zero connectors executed.',
       ],
-      citations: [{ source: 'security.gate', label: 'Gate-First Validator' }],
+      citations: [{ source: 'security.gate', label: 'Gate-First SSRF & Injection Validator' }],
       trace: [
         {
           id: makeId('tr'),
@@ -476,14 +507,26 @@ export function routeQuery(query: string): AgentResponse {
     }
 
     case 'projects': {
-      const isHeroQuery = /hero|ajeet|gst|chassis|spare/i.test(query);
-      if (isHeroQuery) {
-        const hero = PROJECTS.find((p) => p.id === 'hero-parts')!;
-        connectorsRead = ['projects.hero_parts'];
-        answerTitle = `${hero.title} (${hero.year})`;
-        answerBody = hero.tagline;
-        bulletHighlights = hero.bullets;
-        citations = [{ source: 'projects.hero_parts', label: hero.title }];
+      const specificProject =
+        /hero|ajeet|gst|chassis|spare/i.test(query)
+          ? PROJECTS.find((p) => p.id === 'hero-parts')
+          : /train|railway|booking/i.test(query)
+            ? PROJECTS.find((p) => p.id === 'train-management')
+            : /invoice|vendor/i.test(query)
+              ? PROJECTS.find((p) => p.id === 'invoice-management')
+              : /canteen|menu|inventory/i.test(query)
+                ? PROJECTS.find((p) => p.id === 'canteen-management')
+                : undefined;
+
+      if (specificProject) {
+        connectorsRead = [`projects.${specificProject.id}`];
+        answerTitle = `${specificProject.title} (${specificProject.year})`;
+        answerBody = `${specificProject.tagline}. Stack: ${specificProject.stack.join(', ')}.`;
+        bulletHighlights = [
+          ...specificProject.bullets,
+          `Key highlights: ${specificProject.highlights.join(' · ')}`,
+        ];
+        citations = [{ source: `projects.${specificProject.id}`, label: specificProject.title }];
         break;
       }
       connectorsRead = ['projects.all'];
@@ -590,12 +633,24 @@ export function routeQuery(query: string): AgentResponse {
           ? 'copy_email'
           : 'open_mailto';
 
-      answerTitle = 'Contact Action — Approval Gate Triggered';
-      answerBody = `Direct contact details verified for ${PROFILE.name} (${PROFILE.location}). Because external communication or clipboard writes are side-effect tools, the Gate-First policy requests your explicit approval below.`;
+      const subject = 'Interview Opportunity for Lovekush Kumar';
+      const body = [
+        'Hi Lovekush,',
+        '',
+        'I reviewed your portfolio (TCS System Engineer, Aura AI Assistant, and Hero Parts systems) and would like to connect regarding an engineering opportunity.',
+        '',
+        'Please share your availability for a quick conversation.',
+        '',
+        'Best regards,',
+      ].join('\n');
+
+      answerTitle = 'Contact & Email Outreach — Ready for Approval';
+      answerBody = `Direct contact details verified for ${PROFILE.name} (${PROFILE.location}). Approve below to launch your email app, open Gmail in browser, or copy the ready-to-send outreach draft.`;
       bulletHighlights = [
         `Email: ${PROFILE.email}`,
         `Phone: ${PROFILE.phone}`,
         `Location: ${PROFILE.location}`,
+        `GitHub: github.com/Lovekush76 · LinkedIn: linkedin.com/in/lovekush-kumar-9478b4183`,
       ];
       citations = [{ source: 'profile.contact', label: 'Verified Resume Header' }];
       pendingApproval = {
@@ -606,18 +661,23 @@ export function routeQuery(query: string): AgentResponse {
             ? `Copy Phone (${PROFILE.phone})`
             : actionType === 'copy_email'
               ? `Copy Email (${PROFILE.email})`
-              : `Open Email Draft to ${PROFILE.email}`,
+              : `Send Outreach Email to ${PROFILE.email}`,
         description:
           actionType === 'open_mailto'
-            ? 'Launch your default email client addressed to Lovekush Kumar with a prefilled recruiter subject.'
+            ? 'Launch your email app, open Gmail compose, or copy the pre-drafted message.'
             : 'Copy verified contact value to your system clipboard.',
         payload:
           actionType === 'copy_phone'
             ? PROFILE.phone
             : actionType === 'copy_email'
               ? PROFILE.email
-              : `mailto:${PROFILE.email}?subject=${encodeURIComponent('Opportunity for Lovekush Kumar')}`,
+              : `mailto:${PROFILE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
         status: 'pending',
+        draftEmail: {
+          to: PROFILE.email,
+          subject,
+          body,
+        },
       };
       break;
     }

@@ -118,8 +118,15 @@ export function AgentConsole({
 
   const handleApprove = async (approval: PendingApproval) => {
     if (approval.actionType === 'open_mailto') {
+      try {
+        await navigator.clipboard.writeText(approval.draftEmail?.body ?? '77loveraj63@gmail.com');
+      } catch {
+        // Clipboard optional
+      }
       window.location.href = approval.payload;
-      setApprovalFeedback('Opened mailto draft in default email client.');
+      setApprovalFeedback(
+        `Email client triggered for ${approval.draftEmail?.to ?? '77loveraj63@gmail.com'} (draft also copied to clipboard).`
+      );
     } else {
       try {
         await navigator.clipboard.writeText(approval.payload);
@@ -129,6 +136,17 @@ export function AgentConsole({
       }
     }
     onResolveApproval(activeResponse.id, approval, 'approved');
+  };
+
+  const handleCopyDraft = async (approval: PendingApproval) => {
+    if (!approval.draftEmail) return;
+    const text = `To: ${approval.draftEmail.to}\nSubject: ${approval.draftEmail.subject}\n\n${approval.draftEmail.body}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setApprovalFeedback(`Full email draft copied for ${approval.draftEmail.to}.`);
+    } catch {
+      setApprovalFeedback(`Send directly to ${approval.draftEmail.to}.`);
+    }
   };
 
   const handleDeny = (approval: PendingApproval) => {
@@ -303,32 +321,69 @@ export function AgentConsole({
                       {activeResponse.pendingApproval.description}
                     </p>
 
-                    {activeResponse.pendingApproval.status === 'pending' ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleApprove(activeResponse.pendingApproval!)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 cursor-pointer"
-                        >
-                          <Play className="h-3.5 w-3.5" />
-                          Approve &amp; Execute
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeny(activeResponse.pendingApproval!)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/50 hover:text-rose-300 cursor-pointer"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Deny
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-slate-900/80 px-2.5 py-1 font-mono text-xs text-emerald-300">
-                        <ClipboardCheck className="h-3.5 w-3.5" />
-                        Status: {activeResponse.pendingApproval.status.toUpperCase()}
-                        {approvalFeedback ? ` — ${approvalFeedback}` : ''}
+                    {activeResponse.pendingApproval.draftEmail && (
+                      <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-[11px] text-slate-300">
+                        <div className="text-amber-300">
+                          To: {activeResponse.pendingApproval.draftEmail.to}
+                        </div>
+                        <div className="mt-0.5 text-slate-200">
+                          Subject: {activeResponse.pendingApproval.draftEmail.subject}
+                        </div>
+                        <pre className="mt-1.5 whitespace-pre-wrap font-sans text-xs text-slate-400">
+                          {activeResponse.pendingApproval.draftEmail.body}
+                        </pre>
                       </div>
                     )}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {activeResponse.pendingApproval.status === 'pending' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleApprove(activeResponse.pendingApproval!)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 cursor-pointer"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            Approve &amp; Execute
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeny(activeResponse.pendingApproval!)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/50 hover:text-rose-300 cursor-pointer"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Deny
+                          </button>
+                        </>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5 rounded-md bg-slate-900/80 px-2.5 py-1 font-mono text-xs text-emerald-300">
+                          <ClipboardCheck className="h-3.5 w-3.5" />
+                          {activeResponse.pendingApproval.status.toUpperCase()}
+                          {approvalFeedback ? ` — ${approvalFeedback}` : ''}
+                        </div>
+                      )}
+
+                      {activeResponse.pendingApproval.draftEmail && (
+                        <>
+                          <a
+                            href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.to)}&su=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.subject)}&body=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.body)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 font-mono text-[11px] text-cyan-200 transition hover:bg-cyan-500/20"
+                          >
+                            Open in Gmail
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyDraft(activeResponse.pendingApproval!)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-[11px] text-slate-200 transition hover:border-cyan-400/50 cursor-pointer"
+                          >
+                            <Copy className="h-3 w-3" />
+                            Copy Draft
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
 

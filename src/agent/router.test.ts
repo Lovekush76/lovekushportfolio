@@ -58,5 +58,21 @@ describe('Gate-First Portfolio Agent Router', () => {
     const pitch = routeQuery('Why hire Lovekush Kumar?');
     expect(pitch.intent).toBe('role_fit');
     expect(pitch.answerTitle).toContain('30-Second Recruiter Brief');
+
+    const train = routeQuery('Tell me about the Train Management System project');
+    expect(train.answerTitle).toContain('Train Management System');
+
+    const invoice = routeQuery('Tell me about the Invoice Management System project');
+    expect(invoice.answerTitle).toContain('Invoice Management System');
+
+    const canteen = routeQuery('Tell me about the Canteen Management System project');
+    expect(canteen.answerTitle).toContain('Canteen Management System');
+
+    const qaFit = routeQuery('Evaluate fit for Postman JMeter HP LoadRunner Splunk Grafana');
+    expect(qaFit.intent).toBe('role_fit');
+    expect(qaFit.bulletHighlights.some((b) => b.includes('Grafana'))).toBe(true);
+
+    const emailDraft = routeQuery('Draft an email to contact Lovekush');
+    expect(emailDraft.pendingApproval?.draftEmail?.to).toBe('77loveraj63@gmail.com');
   });
 });
