@@ -80,6 +80,7 @@ export function AgentConsole({
   const [jdInput, setJdInput] = useState(SAMPLE_JDS[1].text);
   const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
   const [copiedScorecard, setCopiedScorecard] = useState(false);
+  const [copiedDraft, setCopiedDraft] = useState(false);
 
   const fitResult = evaluateRoleFit(jdInput);
 
@@ -106,6 +107,7 @@ export function AgentConsole({
     if (!queryInput.trim()) return;
     setTab('console');
     setApprovalFeedback(null);
+    setCopiedDraft(false);
     onSubmitQuery(queryInput);
     setQueryInput('');
   };
@@ -113,6 +115,7 @@ export function AgentConsole({
   const handleQuickPrompt = (prompt: string) => {
     setTab('console');
     setApprovalFeedback(null);
+    setCopiedDraft(false);
     onSubmitQuery(prompt);
   };
 
@@ -141,11 +144,13 @@ export function AgentConsole({
   const handleCopyDraft = async (approval: PendingApproval) => {
     if (!approval.draftEmail) return;
     const text = `To: ${approval.draftEmail.to}\nSubject: ${approval.draftEmail.subject}\n\n${approval.draftEmail.body}`;
+    setCopiedDraft(true);
+    setTimeout(() => setCopiedDraft(false), 2200);
     try {
       await navigator.clipboard.writeText(text);
       setApprovalFeedback(`Full email draft copied for ${approval.draftEmail.to}.`);
     } catch {
-      setApprovalFeedback(`Send directly to ${approval.draftEmail.to}.`);
+      setApprovalFeedback(`Email draft ready above for ${approval.draftEmail.to}.`);
     }
   };
 
@@ -378,12 +383,28 @@ export function AgentConsole({
                             onClick={() => handleCopyDraft(activeResponse.pendingApproval!)}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-[11px] text-slate-200 transition hover:border-cyan-400/50 cursor-pointer"
                           >
-                            <Copy className="h-3 w-3" />
-                            Copy Draft
+                            {copiedDraft ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-400" />
+                                Draft Copied!
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copy Draft
+                              </>
+                            )}
                           </button>
                         </>
                       )}
                     </div>
+
+                    {approvalFeedback && activeResponse.pendingApproval.status === 'pending' && (
+                      <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-md bg-slate-900/80 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        {approvalFeedback}
+                      </div>
+                    )}
                   </div>
                 )}
 
