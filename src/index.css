@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --hud-accent: #22d3ee;
+    --hud-secondary: #10b981;
+    --hud-glow: rgba(34, 211, 238, 0.25);
+  }
+
+  [data-hud-theme='matrix'] {
+    --hud-accent: #10b981;
+    --hud-secondary: #34d399;
+    --hud-glow: rgba(16, 185, 129, 0.28);
+  }
+
+  [data-hud-theme='quantum'] {
+    --hud-accent: #c084fc;
+    --hud-secondary: #38bdf8;
+    --hud-glow: rgba(192, 132, 252, 0.28);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #04070d;
+    color: #e2e8f0;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.bg-tech-grid {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.065) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.hud-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.glass-panel {
+  position: relative;
+  background: linear-gradient(155deg, rgba(12, 20, 36, 0.88) 0%, rgba(6, 10, 19, 0.94) 100%);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.06) inset,
+    0 20px 50px -22px rgba(0, 0, 0, 0.9),
+    0 0 32px -18px var(--hud-glow);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.glass-panel:hover {
+  border-color: rgba(34, 211, 238, 0.42);
+}
+
+.hud-corners::before,
+.hud-corners::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.hud-corners::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--hud-accent);
+  border-left: 2px solid var(--hud-accent);
+  border-top-left-radius: 6px;
+}
+
+.hud-corners::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--hud-secondary);
+  border-right: 2px solid var(--hud-secondary);
+  border-bottom-right-radius: 6px;
+}
+
+@keyframes orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-orbit-slow {
+  animation: orbit-slow 24s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-reverse 18s linear infinite;
+}
+
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 34s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Futuristic Scroll Assembly Animation (bidirectional up/down) */
+.hud-assemble {
+  position: relative;
+  will-change: transform, opacity, filter;
+  transition-property: transform, opacity, filter;
+  transition-duration: 580ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hud-assemble-out {
+  opacity: 0;
+  filter: blur(5px) brightness(0.8);
+}
+
+.hud-assemble-in {
+  opacity: 1;
+  filter: blur(0px) brightness(1);
+}
+
+@keyframes hud-lock-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(120%);
+    opacity: 0;
+  }
+}
+
+.hud-assemble-in::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  border-radius: 14px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(34, 211, 238, 0.14) 48%,
+    rgba(16, 185, 129, 0.22) 50%,
+    transparent 56%
+  );
+  animation: hud-lock-sweep 750ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #04070d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #162238;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--hud-accent);
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
