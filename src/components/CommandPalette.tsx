@@ -90,11 +90,21 @@ export function CommandPalette({
     {
       id: 'q-contact',
       category: 'Agent Query',
-      label: 'Trigger Approval Gate: Draft Contact Email',
-      hint: 'Side-effect gate demo',
+      label: 'Schedule Interview / Send Direct Email',
+      hint: 'Opens direct email & Gmail composer',
       run: () => {
         onClose();
         onAskPrompt('Draft an email to contact Lovekush');
+      },
+    },
+    {
+      id: 'q-print',
+      category: 'Navigation',
+      label: 'Print / Save 1-Page ATS Resume PDF',
+      hint: 'Opens clean single-page resume print sheet',
+      run: () => {
+        onClose();
+        window.setTimeout(() => window.print(), 120);
       },
     },
     {

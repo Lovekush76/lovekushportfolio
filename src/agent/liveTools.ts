@@ -36,6 +36,7 @@ export interface DirectEmailPayload {
 
 export interface DirectEmailResult {
   ok: boolean;
+  needsActivation?: boolean;
   statusMessage: string;
   durationMs: number;
 }
@@ -152,44 +153,53 @@ export async function sendDirectEmail(
   }
 
   try {
+    const formData = new FormData();
+    formData.append('name', payload.senderName.trim());
+    formData.append('email', payload.senderEmail.trim());
+    formData.append(
+      '_subject',
+      payload.subject.trim() || `Portfolio Inquiry from ${payload.senderName.trim()}`
+    );
+    formData.append('message', payload.message.trim());
+    formData.append('_template', 'table');
+    formData.append('_captcha', 'false');
+
     const res = await fetchImpl(FORMSUBMIT_ENDPOINT, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        name: payload.senderName.trim(),
-        email: payload.senderEmail.trim(),
-        _subject: payload.subject.trim() || `Portfolio Inquiry from ${payload.senderName.trim()}`,
-        message: payload.message.trim(),
-        _template: 'table',
-      }),
+      body: formData,
     });
 
     const durationMs = Math.max(1, Math.round(performance.now() - start));
     if (!res.ok) {
       return {
         ok: false,
-        statusMessage: `Delivery service returned HTTP ${res.status}. Use "Open in Gmail" or "Copy Draft" as instant backup.`,
+        statusMessage: `Direct mail relay returned HTTP ${res.status}. Click "Send via Gmail" or "Launch Mail App" below to deliver immediately.`,
         durationMs,
       };
     }
 
     const data = (await res.json()) as { success?: string | boolean; message?: string };
     const accepted = data.success === true || data.success === 'true';
+    const rawMsg = data.message ?? '';
+    const needsActivation = /activat|confirm|verify/i.test(rawMsg);
 
     return {
       ok: accepted,
+      needsActivation,
       statusMessage: accepted
-        ? `Sent directly to ${PROFILE.email} via FormSubmit.`
-        : data.message ?? `Check ${PROFILE.email} to confirm one-time FormSubmit activation, or use "Open in Gmail".`,
+        ? `Message delivered directly to ${PROFILE.email}!`
+        : needsActivation
+          ? `One-time FormSubmit activation sent to ${PROFILE.email}. Click "Send via Gmail" below to send immediately.`
+          : rawMsg || `Could not auto-relay — click "Send via Gmail" below to send immediately.`,
       durationMs,
     };
   } catch {
     return {
       ok: false,
-      statusMessage: `Network blocked direct POST — use "Open in Gmail" or "Copy Draft" below.`,
+      statusMessage: `Browser blocked direct relay — click "Send via Gmail" or "Launch Mail App" below to send immediately.`,
       durationMs: Math.max(1, Math.round(performance.now() - start)),
     };
   }

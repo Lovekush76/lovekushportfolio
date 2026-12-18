@@ -12,57 +12,66 @@ export function PrintableResume() {
   return (
     <article
       aria-label="Printable ATS Resume"
-      className="hidden print:flex print:flex-col print:justify-between box-border w-full min-h-[266mm] bg-white text-black font-sans px-[11mm] py-[7.5mm] text-[8pt] leading-[1.18]"
+      className="hidden print:flex print:flex-col print:justify-between box-border w-full min-h-[268mm] bg-white text-black font-serif px-[11mm] py-[7mm] text-[8.1pt] leading-[1.18]"
     >
-      {/* ATS Header with machine-readable contact details & visible URLs */}
-      <header className="text-center border-b border-black pb-1 mb-1.5">
-        <h1 className="text-[15pt] font-bold tracking-tight text-black leading-tight">
+      {/* Header */}
+      <header className="text-center border-b border-neutral-400 pb-1 mb-1">
+        <h1 className="text-[16pt] font-bold tracking-tight text-black leading-tight">
           {PROFILE.name}
         </h1>
-        <p className="text-[8pt] text-black mt-0.5">
-          {PROFILE.location} | {PROFILE.phone} | {PROFILE.email}
-        </p>
-        <p className="text-[7.8pt] text-black">
-          <a href={PROFILE.links.github} className="underline">
-            github.com/Lovekush76
-          </a>{' '}
-          |{' '}
+        <p className="text-[8.3pt] text-neutral-900">{PROFILE.location}</p>
+        <p className="text-[8pt] text-neutral-900">
+          {PROFILE.phone} | {PROFILE.email} |{' '}
           <a href={PROFILE.links.linkedin} className="underline">
             linkedin.com/in/lovekush-kumar-9478b4183
+          </a>{' '}
+          |{' '}
+          <a href={PROFILE.links.github} className="underline">
+            github.com/Lovekush76
           </a>
         </p>
       </header>
 
-      {/* Professional Summary (ATS Keyword Density) */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
-          Professional Summary
+      {/* Education — 2-line aligned blocks matching original PDF */}
+      <section className="mb-1">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
+          Education
         </h2>
-        <p>
-          System Engineer at Tata Consultancy Services (TCS) with production experience in{' '}
-          <span className="font-semibold">Java, Spring Boot, and SQL</span> backend engineering,
-          alongside full-stack and local-first AI systems in{' '}
-          <span className="font-semibold">Python, FastAPI, React, Angular, TypeScript, Ollama, and SQLite</span>.
-          Delivered 54-endpoint multi-LLM orchestration backed by 493 automated tests, full-stack GST/inventory platforms,
-          and performance/observability workflows (Postman, JMeter, HP LoadRunner, Splunk, Grafana) with 1,100+ DSA problems solved.
-        </p>
+        <div className="space-y-0.5">
+          {EDUCATION.map((edu) => (
+            <div key={edu.id}>
+              <div className="flex items-baseline justify-between gap-4 font-bold">
+                <span>{edu.institution}</span>
+                <span className="shrink-0 whitespace-nowrap">{edu.period}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 italic text-[7.9pt]">
+                <span>
+                  {edu.degree} - {edu.score}
+                </span>
+                <span className="shrink-0 whitespace-nowrap">{edu.location}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Experience */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
+      <section className="mb-1">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
           Experience
         </h2>
         {EXPERIENCE.map((exp) => (
           <div key={exp.id}>
-            <div className="flex justify-between font-bold">
+            <div className="flex items-baseline justify-between gap-4 font-bold">
               <span>
-                {exp.company} — {exp.role} ({exp.domain})
-                {exp.client ? ` | Client: ${exp.client}` : ''}
+                {exp.company} - {exp.role}
+                {exp.client ? ` (Client: ${exp.client})` : ''}
               </span>
-              <span>
-                {exp.period} | {exp.location}
-              </span>
+              <span className="shrink-0 whitespace-nowrap">{exp.period}</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 italic text-[7.9pt]">
+              <span>{exp.domain}</span>
+              <span className="shrink-0 whitespace-nowrap">{exp.location}</span>
             </div>
             <ul className="list-disc pl-4 mt-0.5 space-y-0">
               {exp.bullets.map((b, i) => (
@@ -74,18 +83,21 @@ export function PrintableResume() {
       </section>
 
       {/* Projects */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
+      <section className="mb-1">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
           Projects
         </h2>
         <div className="space-y-1">
           {PROJECTS.map((project) => (
             <div key={project.id}>
-              <div className="flex justify-between">
+              <div className="flex items-baseline justify-between gap-4">
                 <span>
-                  <span className="font-bold">{project.title}</span> | {project.stack.join(', ')}
+                  <span className="font-bold">{project.title}</span> |{' '}
+                  <span className="italic">{project.stack.join(', ')}</span>
                 </span>
-                <span className="font-bold">{project.year}</span>
+                <span className="shrink-0 whitespace-nowrap font-bold">
+                  {project.year}
+                </span>
               </div>
               <ul className="list-disc pl-4 mt-0.5 space-y-0">
                 {project.bullets.map((b, i) => (
@@ -98,8 +110,8 @@ export function PrintableResume() {
       </section>
 
       {/* Technical Skills */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
+      <section className="mb-1">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
           Technical Skills
         </h2>
         <div className="space-y-0">
@@ -112,29 +124,10 @@ export function PrintableResume() {
         </div>
       </section>
 
-      {/* Education (Single-column ATS linear order) */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
-          Education
-        </h2>
-        <div className="space-y-0.5">
-          {EDUCATION.map((edu) => (
-            <div key={edu.id} className="flex justify-between">
-              <span>
-                <span className="font-bold">{edu.institution}</span> — {edu.degree} ({edu.score})
-              </span>
-              <span>
-                {edu.period} | {edu.location}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* Coding Platforms */}
-      <section className="mb-1.5">
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
-          Coding Platforms &amp; Problems Solved
+      <section className="mb-1">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
+          Coding Platforms
         </h2>
         <ul className="list-disc pl-4 space-y-0">
           {CODING_PLATFORMS.map((cp) => (
@@ -145,13 +138,13 @@ export function PrintableResume() {
 
       {/* Certifications */}
       <section>
-        <h2 className="border-b border-black text-[8.6pt] font-bold uppercase tracking-wide mb-0.5">
+        <h2 className="border-b border-black text-[8.7pt] font-bold uppercase tracking-wide mb-0.5">
           Certifications
         </h2>
         <ul className="list-disc pl-4 space-y-0">
           {CERTIFICATIONS.map((cert) => (
             <li key={cert.id}>
-              {cert.title} — {cert.issuer}
+              {cert.title} - {cert.issuer}
               {cert.status ? ` (${cert.status})` : ''}
             </li>
           ))}

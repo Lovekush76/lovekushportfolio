@@ -66,6 +66,26 @@ describe('Option 1 Live Functional Agent Tools', () => {
     );
     expect(sent.ok).toBe(true);
     expect(sent.statusMessage).toContain('77loveraj63@gmail.com');
+
+    const activateFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ success: 'false', message: 'This form needs Activation.' }),
+        { status: 200 }
+      )
+    ) as unknown as typeof fetch;
+
+    const actRes = await sendDirectEmail(
+      {
+        senderName: 'Recruiter',
+        senderEmail: 'hr@example.com',
+        subject: 'Interview',
+        message: 'We would love to schedule a backend interview with you.',
+      },
+      activateFetch
+    );
+    expect(actRes.ok).toBe(false);
+    expect(actRes.needsActivation).toBe(true);
+    expect(actRes.statusMessage).toContain('Send via Gmail');
   });
 
   it('probes and queries local Ollama cleanly', async () => {

@@ -41,6 +41,15 @@ export function ContactFooter({ onTriggerGatedContact }: ContactFooterProps) {
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
+                  onClick={onTriggerGatedContact}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 cursor-pointer"
+                >
+                  <Mail className="h-4 w-4" />
+                  Send Direct Message
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => copyValue('email', PROFILE.email)}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 font-mono text-xs text-slate-200 transition hover:border-emerald-500/50 cursor-pointer"
                 >

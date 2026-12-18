@@ -318,16 +318,40 @@ export function CrawlerMatrix({
   const handleKeywordCrawl = (e: FormEvent) => {
     e.preventDefault();
     if (!keywordInput.trim()) return;
+    const q = keywordInput.trim().toLowerCase();
     const report = crawlPortfolioKeyword(keywordInput);
-    setActiveReport(report);
+
+    const ghHits = (githubCrawl?.repos ?? [])
+      .filter((r) =>
+        `${r.name} ${r.description ?? ''} ${r.language ?? ''}`
+          .toLowerCase()
+          .includes(q)
+      )
+      .map((r) => ({
+        id: `kw-gh-${r.id}`,
+        source: 'github.api.live',
+        title: `GitHub Repo: ${r.name}${r.language ? ` · ${r.language}` : ''}`,
+        snippet: r.description ?? `Updated ${new Date(r.updatedAt).toLocaleDateString()}`,
+      }));
+
+    const mergedHits = [...report.hits, ...ghHits];
+    const mergedReport: CrawlerRunReport = {
+      ...report,
+      itemsIndexed: mergedHits.length,
+      status: mergedHits.length > 0 ? 'MATCHED' : 'EMPTY',
+      hits: mergedHits,
+    };
+
+    setActiveReport(mergedReport);
+    onTelemetryPulse();
     setLogs((prev) => [
       {
         id: `kw-${Date.now()}`,
         time: new Date().toLocaleTimeString(),
-        crawler: report.crawlerId,
-        fnName: report.functionName,
-        nodeLabel: `${report.itemsIndexed} hit(s) (${report.status})`,
-        latencyMs: report.durationMs,
+        crawler: mergedReport.crawlerId,
+        fnName: mergedReport.functionName,
+        nodeLabel: `${mergedReport.itemsIndexed} hit(s) (${mergedReport.status})`,
+        latencyMs: mergedReport.durationMs,
       },
       ...prev.slice(0, 6),
     ]);
@@ -573,6 +597,35 @@ export function CrawlerMatrix({
                 );
               })}
             </div>
+
+            {githubCrawl?.ok && githubCrawl.repos.length > 0 && (
+              <div className="mt-3 rounded-lg border border-slate-800/80 bg-slate-950/70 p-2.5">
+                <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-sky-300">
+                  <span className="inline-flex items-center gap-1">
+                    <GitBranch className="h-3 w-3" />
+                    LIVE GITHUB REPOS ({githubCrawl.publicReposCount})
+                  </span>
+                  <span className="text-slate-500">{githubCrawl.durationMs}ms</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {githubCrawl.repos.slice(0, 4).map((repo) => (
+                    <a
+                      key={repo.id}
+                      href={repo.htmlUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900/90 px-2 py-0.5 font-mono text-[10px] text-slate-200 transition hover:border-sky-400/50 hover:text-sky-200"
+                    >
+                      <span>{repo.name}</span>
+                      {repo.language && (
+                        <span className="text-emerald-400">· {repo.language}</span>
+                      )}
+                      <ExternalLink className="h-2.5 w-2.5 text-slate-500" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Targeted Keyword Crawler Bar */}

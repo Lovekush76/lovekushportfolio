@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -112,6 +112,20 @@ export function AgentConsole({
     'Hi Lovekush, I reviewed your portfolio (TCS System Engineer, Aura AI Assistant, and Hero Parts systems) and would like to schedule a conversation.'
   );
   const [sendingEmail, setSendingEmail] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Always switch back to Console tab when a new external query arrives (e.g. Schedule Interview, Ask Agent)
+  useEffect(() => {
+    setTab('console');
+    setApprovalFeedback(null);
+    setCopiedDraft(false);
+    if (activeResponse.intent === 'contact_action') {
+      const timer = window.setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 420);
+      return () => window.clearTimeout(timer);
+    }
+  }, [activeResponse.id, activeResponse.intent]);
 
   const fitResult = evaluateRoleFit(jdInput);
 
@@ -260,14 +274,17 @@ export function AgentConsole({
 
   const handleApprove = async (approval: PendingApproval) => {
     if (approval.actionType === 'open_mailto') {
+      const mailtoUrl = `mailto:${approval.draftEmail?.to ?? '77loveraj63@gmail.com'}?subject=${encodeURIComponent(customSubject)}&body=${encodeURIComponent(buildFormattedMailBody())}`;
       try {
-        await navigator.clipboard.writeText(approval.draftEmail?.body ?? '77loveraj63@gmail.com');
+        await navigator.clipboard.writeText(buildFormattedMailBody());
       } catch {
         // Clipboard optional
       }
-      window.location.href = approval.payload;
+      const link = document.createElement('a');
+      link.href = mailtoUrl;
+      link.click();
       setApprovalFeedback(
-        `Email client triggered for ${approval.draftEmail?.to ?? '77loveraj63@gmail.com'} (draft also copied to clipboard).`
+        `Email app triggered for ${approval.draftEmail?.to ?? '77loveraj63@gmail.com'} (message also copied to clipboard).`
       );
     } else {
       try {
@@ -280,9 +297,19 @@ export function AgentConsole({
     onResolveApproval(activeResponse.id, approval, 'approved');
   };
 
+  const buildFormattedMailBody = () => {
+    const header = [
+      senderName.trim() ? `From: ${senderName.trim()}` : null,
+      senderEmail.trim() ? `Reply-To: ${senderEmail.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return header ? `${customMessage.trim()}\n\n---\n${header}` : customMessage.trim();
+  };
+
   const handleCopyDraft = async (approval: PendingApproval) => {
     if (!approval.draftEmail) return;
-    const text = `To: ${approval.draftEmail.to}\nSubject: ${approval.draftEmail.subject}\n\n${approval.draftEmail.body}`;
+    const text = `To: ${approval.draftEmail.to}\nSubject: ${customSubject}\n\n${buildFormattedMailBody()}`;
     setCopiedDraft(true);
     setTimeout(() => setCopiedDraft(false), 2200);
     try {
@@ -498,6 +525,7 @@ export function AgentConsole({
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <input
+                            ref={nameInputRef}
                             type="text"
                             value={senderName}
                             onChange={(e) => setSenderName(e.target.value)}
@@ -570,12 +598,12 @@ export function AgentConsole({
                       {activeResponse.pendingApproval.draftEmail && (
                         <>
                           <a
-                            href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.to)}&su=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.subject)}&body=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.body)}`}
+                            href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(activeResponse.pendingApproval.draftEmail.to)}&su=${encodeURIComponent(customSubject)}&body=${encodeURIComponent(buildFormattedMailBody())}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 font-mono text-[11px] text-cyan-200 transition hover:bg-cyan-500/20"
                           >
-                            Open in Gmail
+                            Send via Gmail
                           </a>
                           <button
                             type="button"
