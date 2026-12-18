@@ -32,6 +32,7 @@ export function App() {
   const [hudTheme, setHudTheme] = useState<HudTheme>('cyber');
   const [crawlerMode, setCrawlerMode] = useState<CrawlerMode>('cruise');
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [telemetryPulse, setTelemetryPulse] = useState(0);
   const consoleInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -49,11 +50,22 @@ export function App() {
     const response = routeQuery(query);
     setActiveResponse(response);
     setAuditLedger((prev) => [response.auditEntry, ...prev]);
+    setTelemetryPulse((n) => n + 1);
 
     const el = document.getElementById('agent-console');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleApplyCustomResponse = (response: AgentResponse) => {
+    setActiveResponse(response);
+    setAuditLedger((prev) => [response.auditEntry, ...prev]);
+    setTelemetryPulse((n) => n + 1);
+  };
+
+  const handleLogAuditEntry = (entry: AuditLedgerEntry) => {
+    setAuditLedger((prev) => [entry, ...prev]);
   };
 
   const handleResolveApproval = (
@@ -121,7 +133,11 @@ export function App() {
       className="relative min-h-screen bg-[#04070D] bg-tech-grid text-slate-100 print:min-h-0 print:bg-white print:bg-none print:text-black"
     >
       <div className="print:hidden">
-        <CrawlerBackdrop mode={crawlerMode} theme={hudTheme} />
+        <CrawlerBackdrop
+          mode={crawlerMode}
+          theme={hudTheme}
+          telemetryPulse={telemetryPulse}
+        />
         <div className="pointer-events-none fixed inset-0 z-0 hud-scanlines" />
         <div className="relative z-10">
           <Navbar
@@ -143,12 +159,16 @@ export function App() {
               activeResponse={activeResponse}
               auditLedger={auditLedger}
               onSubmitQuery={handleQuery}
+              onApplyCustomResponse={handleApplyCustomResponse}
+              onLogAuditEntry={handleLogAuditEntry}
+              onTelemetryPulse={() => setTelemetryPulse((n) => n + 1)}
               onResolveApproval={handleResolveApproval}
               inputRef={consoleInputRef}
             />
             <CrawlerMatrix
               auditLedger={auditLedger}
               onAskPrompt={handleQuery}
+              onTelemetryPulse={() => setTelemetryPulse((n) => n + 1)}
             />
             <ExperienceAndCredentials onAskPrompt={handleQuery} />
           </main>

@@ -4,6 +4,8 @@ import {
   Bot,
   Compass,
   Cpu,
+  ExternalLink,
+  GitBranch,
   Pause,
   Play,
   Radar,
@@ -19,6 +21,7 @@ import {
   type CrawlerRunReport,
   type CrawlerWorkerId,
 } from '../agent/crawlerEngine';
+import { fetchLiveGitHubRepos, type LiveGitHubCrawlResult } from '../agent/liveTools';
 import type { AuditLedgerEntry } from '../agent/router';
 import { HudReveal } from './HudReveal';
 
@@ -46,6 +49,7 @@ interface CrawlLog {
 interface CrawlerMatrixProps {
   auditLedger: AuditLedgerEntry[];
   onAskPrompt: (prompt: string) => void;
+  onTelemetryPulse: () => void;
 }
 
 const GRAPH_NODES: GraphNode[] = [
@@ -163,11 +167,17 @@ const GRAPH_EDGES: Array<[string, string]> = [
   ['algo-core', 'tcs-java'],
 ];
 
-export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) {
+export function CrawlerMatrix({
+  auditLedger,
+  onAskPrompt,
+  onTelemetryPulse,
+}: CrawlerMatrixProps) {
   const [isCrawling, setIsCrawling] = useState(true);
   const [tickIndex, setTickIndex] = useState(0);
   const [selectedNodeId, setSelectedNodeId] = useState<string>('ai-assistant');
   const [keywordInput, setKeywordInput] = useState('');
+  const [githubCrawl, setGithubCrawl] = useState<LiveGitHubCrawlResult | null>(null);
+  const [crawlingGithub, setCrawlingGithub] = useState(false);
   const [activeReport, setActiveReport] = useState<CrawlerRunReport>(() =>
     executeWorkerFunction('CRAWLER-01', auditLedger)
   );
@@ -223,6 +233,49 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
     return () => window.clearInterval(timer);
   }, [isCrawling, auditLedger]);
 
+  const runLiveGitHubCrawl = async () => {
+    setCrawlingGithub(true);
+    const result = await fetchLiveGitHubRepos();
+    setGithubCrawl(result);
+    setCrawlingGithub(false);
+    onTelemetryPulse();
+
+    if (result.ok) {
+      setActiveReport({
+        crawlerId: 'CRAWLER-03',
+        functionName: 'fetchLiveGitHubRepos("Lovekush76")',
+        targetUri: 'https://api.github.com/users/Lovekush76/repos',
+        itemsIndexed: result.repos.length,
+        durationMs: result.durationMs,
+        status: 'MATCHED',
+        hits: result.repos.slice(0, 4).map((repo) => ({
+          id: `gh-${repo.id}`,
+          source: 'github.api.live',
+          title: `${repo.name}${repo.language ? ` · ${repo.language}` : ''}`,
+          snippet:
+            repo.description ??
+            `Updated ${new Date(repo.updatedAt).toLocaleDateString()} · ${repo.stargazersCount} stars`,
+        })),
+      });
+      setLogs((prev) => [
+        {
+          id: `gh-${Date.now()}`,
+          time: new Date().toLocaleTimeString(),
+          crawler: 'GITHUB-LIVE',
+          fnName: 'fetchLiveGitHubRepos()',
+          nodeLabel: `${result.publicReposCount} public repos indexed`,
+          latencyMs: result.durationMs,
+        },
+        ...prev.slice(0, 6),
+      ]);
+    }
+  };
+
+  useEffect(() => {
+    void runLiveGitHubCrawl();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const selectedNode =
     GRAPH_NODES.find((n) => n.id === selectedNodeId) ?? GRAPH_NODES[0];
 
@@ -230,6 +283,7 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
     if (nodeId) setSelectedNodeId(nodeId);
     const report = executeWorkerFunction(workerId, auditLedger);
     setActiveReport(report);
+    onTelemetryPulse();
     setLogs((prev) => [
       {
         id: `manual-${Date.now()}`,
@@ -300,6 +354,15 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void runLiveGitHubCrawl()}
+            disabled={crawlingGithub}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 font-mono text-xs text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-60 cursor-pointer"
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            {crawlingGithub ? 'Crawling GitHub...' : 'Crawl Live GitHub'}
+          </button>
           <button
             type="button"
             onClick={() => setIsCrawling((v) => !v)}
@@ -654,9 +717,22 @@ export function CrawlerMatrix({ auditLedger, onAskPrompt }: CrawlerMatrixProps) 
               </div>
 
               <div className="mt-2.5 border-t border-slate-800/80 pt-2">
-                <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  <Activity className="h-3 w-3 text-cyan-400" />
-                  Live Stream
+                <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Activity className="h-3 w-3 text-cyan-400" />
+                    Live Stream
+                  </span>
+                  {githubCrawl?.ok && (
+                    <a
+                      href={`https://github.com/${githubCrawl.username}?tab=repositories`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-300 hover:underline"
+                    >
+                      GitHub: {githubCrawl.publicReposCount} repos
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  )}
                 </div>
                 <div className="space-y-1 font-mono text-[10px]">
                   {logs.slice(0, 2).map((log) => (

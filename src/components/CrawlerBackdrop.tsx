@@ -28,6 +28,7 @@ interface Ripple {
 interface CrawlerBackdropProps {
   mode: CrawlerMode;
   theme: HudTheme;
+  telemetryPulse?: number;
 }
 
 const GRID_STEP = 44;
@@ -38,13 +39,26 @@ const THEME_COLORS: Record<HudTheme, string[]> = {
   quantum: ['#c084fc', '#38bdf8', '#f472b6', '#22d3ee'],
 };
 
-export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
+export function CrawlerBackdrop({ mode, theme, telemetryPulse = 0 }: CrawlerBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
     x: 0,
     y: 0,
     active: false,
   });
+  const pendingRipplesRef = useRef<Ripple[]>([]);
+
+  useEffect(() => {
+    if (telemetryPulse <= 0) return;
+    const palette = THEME_COLORS[theme];
+    pendingRipplesRef.current.push({
+      x: Math.round(window.innerWidth * 0.5),
+      y: Math.round(window.innerHeight * 0.35),
+      radius: 12,
+      alpha: 0.45,
+      color: palette[telemetryPulse % palette.length],
+    });
+  }, [telemetryPulse, theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -180,6 +194,11 @@ export function CrawlerBackdrop({ mode, theme }: CrawlerBackdropProps) {
 
     const tick = () => {
       ctx.clearRect(0, 0, width, height);
+
+      while (pendingRipplesRef.current.length > 0) {
+        const nextR = pendingRipplesRef.current.shift();
+        if (nextR) ripples.push(nextR);
+      }
 
       if (pointerRef.current.active) {
         const grad = ctx.createRadialGradient(

@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Cpu,
   Database,
   Lock,
+  Mail,
   Play,
   Send,
   ShieldAlert,
@@ -17,6 +19,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  probeLocalOllama,
+  queryLocalOllama,
+  sendDirectEmail,
+} from '../agent/liveTools';
+import {
+  checkSafetyGate,
   evaluateRoleFit,
   type AgentResponse,
   type AuditLedgerEntry,
@@ -28,6 +36,9 @@ interface AgentConsoleProps {
   activeResponse: AgentResponse;
   auditLedger: AuditLedgerEntry[];
   onSubmitQuery: (query: string) => void;
+  onApplyCustomResponse: (response: AgentResponse) => void;
+  onLogAuditEntry: (entry: AuditLedgerEntry) => void;
+  onTelemetryPulse: () => void;
   onResolveApproval: (
     responseId: string,
     approval: PendingApproval,
@@ -72,6 +83,9 @@ export function AgentConsole({
   activeResponse,
   auditLedger,
   onSubmitQuery,
+  onApplyCustomResponse,
+  onLogAuditEntry,
+  onTelemetryPulse,
   onResolveApproval,
   inputRef,
 }: AgentConsoleProps) {
@@ -81,6 +95,23 @@ export function AgentConsole({
   const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
   const [copiedScorecard, setCopiedScorecard] = useState(false);
   const [copiedDraft, setCopiedDraft] = useState(false);
+
+  // Live Local Ollama state
+  const [ollamaModels, setOllamaModels] = useState<string[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [ollamaStatus, setOllamaStatus] = useState<string>('Connect Local Ollama');
+  const [ollamaBusy, setOllamaBusy] = useState(false);
+
+  // Live Direct Email state
+  const [senderName, setSenderName] = useState('');
+  const [senderEmail, setSenderEmail] = useState('');
+  const [customSubject, setCustomSubject] = useState(
+    'Interview Opportunity for Lovekush Kumar'
+  );
+  const [customMessage, setCustomMessage] = useState(
+    'Hi Lovekush, I reviewed your portfolio (TCS System Engineer, Aura AI Assistant, and Hero Parts systems) and would like to schedule a conversation.'
+  );
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   const fitResult = evaluateRoleFit(jdInput);
 
@@ -102,14 +133,122 @@ export function AgentConsole({
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleProbeOllama = async () => {
+    setOllamaStatus('Probing 127.0.0.1:11434...');
+    const res = await probeLocalOllama();
+    onTelemetryPulse();
+    if (res.available && res.models.length > 0) {
+      setOllamaModels(res.models);
+      setSelectedModel(res.models[0]);
+      setOllamaStatus(`Ollama: ${res.models[0]}`);
+    } else {
+      setOllamaModels([]);
+      setSelectedModel('');
+      setOllamaStatus('Ollama Offline (Grounded Mode)');
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!queryInput.trim()) return;
+    const raw = queryInput.trim();
     setTab('console');
     setApprovalFeedback(null);
     setCopiedDraft(false);
-    onSubmitQuery(queryInput);
     setQueryInput('');
+
+    if (selectedModel) {
+      const safety = checkSafetyGate(raw);
+      if (!safety.safe) {
+        onSubmitQuery(raw);
+        return;
+      }
+      setOllamaBusy(true);
+      const llmRes = await queryLocalOllama(raw, selectedModel);
+      setOllamaBusy(false);
+      onTelemetryPulse();
+
+      if (llmRes.ok) {
+        const auditEntry: AuditLedgerEntry = {
+          id: `aud_${Math.random().toString(36).slice(2, 8)}`,
+          timestamp: new Date().toISOString(),
+          intent: 'summary',
+          connectorsRead: ['resume.context', `ollama.${selectedModel}`],
+          gateDecision: 'ALLOWED',
+          summary: `Ollama (${selectedModel}): ${raw.slice(0, 48)}`,
+        };
+        onApplyCustomResponse({
+          id: `resp_${Math.random().toString(36).slice(2, 8)}`,
+          query: raw,
+          intent: 'summary',
+          confidence: 0.96,
+          answerTitle: `Local Ollama (${selectedModel}) — Grounded Response`,
+          answerBody: llmRes.text,
+          bulletHighlights: [
+            `Executed locally on ${selectedModel} in ${llmRes.durationMs}ms after clearing Gate-First checks.`,
+          ],
+          citations: [
+            { source: 'ollama.local', label: `Ollama (${selectedModel})` },
+            { source: 'resume.grounded', label: 'Verified Resume Context' },
+          ],
+          trace: [
+            {
+              id: 'tr-1',
+              stage: 'Gate',
+              status: 'passed',
+              detail: 'Cleared SSRF and prompt-injection checks.',
+              durationMs: 2,
+            },
+            {
+              id: 'tr-2',
+              stage: 'Connector',
+              status: 'executed',
+              detail: 'Injected verified resume & project records.',
+              durationMs: 3,
+            },
+            {
+              id: 'tr-3',
+              stage: 'Synthesis',
+              status: 'executed',
+              detail: `Generated live answer via local ${selectedModel}.`,
+              durationMs: llmRes.durationMs,
+            },
+          ],
+          connectorsRead: ['resume.context', `ollama.${selectedModel}`],
+          auditEntry,
+        });
+        return;
+      }
+    }
+
+    onSubmitQuery(raw);
+    onTelemetryPulse();
+  };
+
+  const handleSendDirectEmail = async (approval: PendingApproval) => {
+    setSendingEmail(true);
+    const res = await sendDirectEmail({
+      senderName,
+      senderEmail,
+      subject: customSubject,
+      message: customMessage,
+    });
+    setSendingEmail(false);
+    onTelemetryPulse();
+    setApprovalFeedback(res.statusMessage);
+
+    onLogAuditEntry({
+      id: `aud_${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: new Date().toISOString(),
+      intent: 'contact_action',
+      connectorsRead: ['profile.contact', 'tool.formsubmit'],
+      gateDecision: res.ok ? 'APPROVED' : 'APPROVAL_REQUIRED',
+      summary: `Direct email (${res.durationMs}ms): ${res.statusMessage}`,
+    });
+
+    if (res.ok) {
+      onResolveApproval(activeResponse.id, approval, 'approved');
+    }
   };
 
   const handleQuickPrompt = (prompt: string) => {
@@ -227,9 +366,34 @@ export function AgentConsole({
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
             <span className="ml-2 text-slate-300">portfolio-agent://gate-first-router</span>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-400">
+            <button
+              type="button"
+              onClick={() => void handleProbeOllama()}
+              className="inline-flex items-center gap-1.5 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-cyan-200 transition hover:bg-cyan-500/20 cursor-pointer"
+            >
+              <Cpu className="h-3 w-3" />
+              {ollamaBusy ? 'Ollama Generating...' : ollamaStatus}
+            </button>
+            {ollamaModels.length > 1 && (
+              <select
+                value={selectedModel}
+                onChange={(e) => {
+                  setSelectedModel(e.target.value);
+                  setOllamaStatus(`Ollama: ${e.target.value}`);
+                }}
+                aria-label="Select local Ollama model"
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] text-slate-200 focus:outline-none"
+              >
+                {ollamaModels.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
             <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-emerald-400">
-              READ-ONLY GROUNDED MODE
+              {selectedModel ? 'LIVE LOCAL LLM' : 'GROUNDED MODE'}
             </span>
           </div>
         </div>
@@ -327,29 +491,64 @@ export function AgentConsole({
                     </p>
 
                     {activeResponse.pendingApproval.draftEmail && (
-                      <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-[11px] text-slate-300">
-                        <div className="text-amber-300">
-                          To: {activeResponse.pendingApproval.draftEmail.to}
+                      <div className="mt-3 space-y-2 rounded-lg border border-slate-800 bg-slate-950/85 p-3">
+                        <div className="flex items-center justify-between font-mono text-[11px] text-amber-300">
+                          <span>To: {activeResponse.pendingApproval.draftEmail.to}</span>
+                          <span className="text-[10px] text-slate-400">DIRECT DISPATCH OR MAILTO</span>
                         </div>
-                        <div className="mt-0.5 text-slate-200">
-                          Subject: {activeResponse.pendingApproval.draftEmail.subject}
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <input
+                            type="text"
+                            value={senderName}
+                            onChange={(e) => setSenderName(e.target.value)}
+                            placeholder="Your Name *"
+                            className="rounded-md border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                          />
+                          <input
+                            type="email"
+                            value={senderEmail}
+                            onChange={(e) => setSenderEmail(e.target.value)}
+                            placeholder="Your Reply Email *"
+                            className="rounded-md border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                          />
                         </div>
-                        <pre className="mt-1.5 whitespace-pre-wrap font-sans text-xs text-slate-400">
-                          {activeResponse.pendingApproval.draftEmail.body}
-                        </pre>
+                        <input
+                          type="text"
+                          value={customSubject}
+                          onChange={(e) => setCustomSubject(e.target.value)}
+                          placeholder="Subject"
+                          className="w-full rounded-md border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                        />
+                        <textarea
+                          rows={3}
+                          value={customMessage}
+                          onChange={(e) => setCustomMessage(e.target.value)}
+                          className="w-full rounded-md border border-slate-700/80 bg-slate-900/90 p-2.5 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+                        />
                       </div>
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {activeResponse.pendingApproval.draftEmail && (
+                        <button
+                          type="button"
+                          disabled={sendingEmail}
+                          onClick={() => void handleSendDirectEmail(activeResponse.pendingApproval!)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-400 to-emerald-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          {sendingEmail ? 'Sending...' : 'Send Direct Email'}
+                        </button>
+                      )}
                       {activeResponse.pendingApproval.status === 'pending' ? (
                         <>
                           <button
                             type="button"
                             onClick={() => handleApprove(activeResponse.pendingApproval!)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30 cursor-pointer"
                           >
                             <Play className="h-3.5 w-3.5" />
-                            Approve &amp; Execute
+                            Launch Mail App
                           </button>
                           <button
                             type="button"
